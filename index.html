@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Budget Tracker — Live Summary</title>
+  <meta name="description" content="A responsive budget tracker built with vanilla HTML, CSS, and JavaScript featuring live INR totals, category bar chart, inline validation, and localStorage persistence.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="24" height="24" fill="none">
+            <rect x="3" y="13" width="5" height="12" rx="2" fill="currentColor" opacity="0.5"/>
+            <rect x="11.5" y="7" width="5" height="18" rx="2" fill="currentColor" opacity="0.8"/>
+            <rect x="20" y="3" width="5" height="22" rx="2" fill="currentColor"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="app-title">LedgerFlow</h1>
+          <p class="app-subtitle">Budget tracker with live summary &amp; local persistence</p>
+        </div>
+      </div>
+
+      <div class="header-meta">
+        <span class="demo-pill" title="Uses invented sample entries until you customize your data">
+          Sample data only &middot; Never enter real finances
+        </span>
+        <span class="currency-pill" aria-label="Currency Indian Rupee">INR (&#8377;)</span>
+      </div>
+    </header>
+
+    <main id="main-content" class="app-main">
+      <!-- Live KPI Summary -->
+      <section class="summary-section" aria-label="Financial summary totals">
+        <div class="kpi-grid">
+          <article class="kpi-card kpi-balance" id="balance-card">
+            <div class="kpi-header">
+              <span class="kpi-label">Net Balance</span>
+              <span class="kpi-badge" id="balance-status">Balanced</span>
+            </div>
+            <p class="kpi-value" id="total-balance" aria-live="polite">&#8377;0.00</p>
+            <p class="kpi-footnote" id="balance-footnote">Income minus expenses across all entries</p>
+          </article>
+
+          <article class="kpi-card kpi-income">
+            <div class="kpi-header">
+              <span class="kpi-label">Total Income</span>
+              <span class="kpi-badge badge-income">&#8599; Inflow</span>
+            </div>
+            <p class="kpi-value" id="total-income" aria-live="polite">&#8377;0.00</p>
+            <p class="kpi-footnote" id="income-count">0 income entries</p>
+          </article>
+
+          <article class="kpi-card kpi-expense">
+            <div class="kpi-header">
+              <span class="kpi-label">Total Spending</span>
+              <span class="kpi-badge badge-expense">&#8601; Outflow</span>
+            </div>
+            <p class="kpi-value" id="total-expenses" aria-live="polite">&#8377;0.00</p>
+            <p class="kpi-footnote" id="expense-count">0 expense entries</p>
+          </article>
+        </div>
+      </section>
+
+      <!-- Main Workspace Grid -->
+      <div class="workspace-grid">
+        <!-- Left Column: Entry Form + Chart -->
+        <div class="left-column">
+          <section class="panel form-panel" aria-labelledby="form-heading">
+            <div class="panel-header">
+              <div>
+                <h2 id="form-heading" class="panel-title">Add Entry</h2>
+                <p class="panel-subtitle" id="form-subtitle">Record an income or expense item</p>
+              </div>
+              <span class="editing-pill" id="editing-indicator" hidden>Editing</span>
+            </div>
+
+            <form id="entry-form" novalidate>
+              <!-- Type Selector -->
+              <fieldset class="field-group type-fieldset">
+                <legend class="field-label">Entry Type</legend>
+                <div class="type-toggle" role="radiogroup" aria-label="Entry type">
+                  <label class="type-option">
+                    <input type="radio" name="type" value="expense" id="type-expense" checked>
+                    <span class="type-option-ui type-expense-ui">
+                      <span aria-hidden="true">&#8601;</span> Expense
+                    </span>
+                  </label>
+                  <label class="type-option">
+                    <input type="radio" name="type" value="income" id="type-income">
+                    <span class="type-option-ui type-income-ui">
+                      <span aria-hidden="true">&#8599;</span> Income
+                    </span>
+                  </label>
+                </div>
+                <p class="field-error" id="type-error" role="alert" aria-live="polite"></p>
+              </fieldset>
+
+              <!-- Category & Date Row -->
+              <div class="field-row">
+                <div class="field-group">
+                  <label for="entry-category" class="field-label">Category</label>
+                  <select id="entry-category" name="category" class="field-control" aria-describedby="category-error">
+                    <option value="">Select a category</option>
+                  </select>
+                  <p class="field-error" id="category-error" role="alert" aria-live="polite"></p>
+                </div>
+
+                <div class="field-group">
+                  <label for="entry-date" class="field-label">Date</label>
+                  <input type="date" id="entry-date" name="date" class="field-control" aria-describedby="date-error">
+                  <p class="field-error" id="date-error" role="alert" aria-live="polite"></p>
+                </div>
+              </div>
+
+              <!-- Amount -->
+              <div class="field-group">
+                <label for="entry-amount" class="field-label">Amount (INR)</label>
+                <div class="amount-input-wrap">
+                  <span class="amount-prefix" aria-hidden="true">&#8377;</span>
+                  <input
+                    type="number"
+                    id="entry-amount"
+                    name="amount"
+                    class="field-control amount-control"
+                    placeholder="0.00"
+                    inputmode="decimal"
+                    min="0.01"
+                    step="0.01"
+                    aria-describedby="amount-hint amount-error"
+                  >
+                </div>
+                <p class="field-hint" id="amount-hint">Enter a positive amount up to 2 decimal places.</p>
+                <p class="field-error" id="amount-error" role="alert" aria-live="polite"></p>
+              </div>
+
+              <!-- Optional Note -->
+              <div class="field-group">
+                <label for="entry-note" class="field-label">Note <span class="label-optional">(optional)</span></label>
+                <input
+                  type="text"
+                  id="entry-note"
+                  name="note"
+                  class="field-control"
+                  maxlength="60"
+                  placeholder="e.g., Monthly groceries or freelance invoice"
+                >
+              </div>
+
+              <div class="form-actions">
+                <button type="submit" class="btn btn-primary" id="submit-btn">Add Entry</button>
+                <button type="button" class="btn btn-ghost" id="cancel-edit-btn" hidden>Cancel Edit</button>
+              </div>
+            </form>
+          </section>
+
+          <!-- Charts Section (Built with Pure SVG + HTML/CSS, Zero Libraries) -->
+          <section class="panel chart-panel" aria-labelledby="chart-heading">
+            <div class="panel-header">
+              <div>
+                <h2 id="chart-heading" class="panel-title">Spending by Category</h2>
+                <p class="panel-subtitle">Horizontal bar chart drawn without external libraries</p>
+              </div>
+              <span class="chart-total-pill" id="chart-total">&#8377;0.00</span>
+            </div>
+
+            <!-- Income vs Expense Ratio (Inline SVG) -->
+            <figure class="ratio-figure">
+              <div class="ratio-labels">
+                <span class="ratio-label-income" id="ratio-income-label">Income: 0%</span>
+                <span class="ratio-label-expense" id="ratio-expense-label">Expenses: 0%</span>
+              </div>
+              <svg
+                id="ratio-svg"
+                class="ratio-svg"
+                viewBox="0 0 400 18"
+                width="100%"
+                height="18"
+                role="img"
+                aria-labelledby="ratio-svg-title ratio-svg-desc"
+              >
+                <title id="ratio-svg-title">Income versus spending comparison bar</title>
+                <desc id="ratio-svg-desc">No financial entries recorded yet.</desc>
+                <defs>
+                  <clipPath id="ratio-clip">
+                    <rect x="0" y="0" width="400" height="18" rx="9"></rect>
+                  </clipPath>
+                </defs>
+                <g clip-path="url(#ratio-clip)">
+                  <rect x="0" y="0" width="400" height="18" fill="#ebeee9"></rect>
+                  <rect id="ratio-bar-income" x="0" y="0" width="0" height="18" fill="#0f766e"></rect>
+                  <rect id="ratio-bar-expense" x="0" y="0" width="0" height="18" fill="#c2410c"></rect>
+                </g>
+              </svg>
+              <figcaption class="ratio-caption" id="ratio-summary">Add entries to compare income against expenses.</figcaption>
+            </figure>
+
+            <!-- Category Horizontal Bar Chart (HTML/CSS Bars) -->
+            <figure class="category-figure">
+              <div id="category-chart" class="bar-chart" role="list" aria-label="Spending totals by expense category">
+                <!-- Bars rendered dynamically from state -->
+              </div>
+              <figcaption id="chart-summary" class="chart-summary">
+                No expenses recorded yet. Add an expense entry to visualize spending by category.
+              </figcaption>
+            </figure>
+          </section>
+        </div>
+
+        <!-- Right Column: Transactions Ledger -->
+        <section class="panel entries-panel" aria-labelledby="entries-heading">
+          <div class="entries-header">
+            <div>
+              <h2 id="entries-heading" class="panel-title">Entries</h2>
+              <p class="panel-subtitle" id="entries-meta">Showing 0 of 0 entries &middot; Newest first</p>
+            </div>
+            <div class="toolbar-buttons">
+              <button type="button" class="btn btn-secondary btn-sm" id="load-sample-btn">Load 10 Samples</button>
+              <button type="button" class="btn btn-danger-outline btn-sm" id="clear-all-btn">Clear All</button>
+            </div>
+          </div>
+
+          <!-- Inline clear confirmation bar -->
+          <div class="confirm-bar" id="clear-confirm-bar" role="region" aria-label="Confirm clearing all entries" hidden>
+            <p class="confirm-text">Clear all saved entries from this browser?</p>
+            <div class="confirm-actions">
+              <button type="button" class="btn btn-danger btn-sm" id="confirm-clear-btn">Yes, Clear All</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="cancel-clear-btn">Keep Entries</button>
+            </div>
+          </div>
+
+          <!-- Filter Bar -->
+          <div class="filters-bar" role="search" aria-label="Filter entries">
+            <div class="filter-pills" role="group" aria-label="Filter by entry type">
+              <button type="button" class="filter-pill is-active" data-filter="all" aria-pressed="true">All</button>
+              <button type="button" class="filter-pill" data-filter="income" aria-pressed="false">Income</button>
+              <button type="button" class="filter-pill" data-filter="expense" aria-pressed="false">Expense</button>
+            </div>
+
+            <div class="filter-controls">
+              <label for="filter-category" class="sr-only">Filter by category</label>
+              <select id="filter-category" class="filter-select">
+                <option value="all">All categories</option>
+              </select>
+
+              <label for="filter-search" class="sr-only">Search entries</label>
+              <input type="search" id="filter-search" class="filter-search" placeholder="Search note or category...">
+            </div>
+          </div>
+
+          <!-- Entries List -->
+          <ul id="entries-list" class="entries-list" aria-label="Budget entries newest first">
+            <!-- Entries rendered dynamically from state -->
+          </ul>
+
+          <!-- Empty State -->
+          <div id="empty-state" class="empty-state" hidden>
+            <div class="empty-icon" aria-hidden="true">
+              <svg viewBox="0 0 48 48" width="44" height="44" fill="none">
+                <rect x="8" y="8" width="32" height="32" rx="8" stroke="currentColor" stroke-width="2" opacity="0.45"/>
+                <path d="M16 21h16M16 28h10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <h3 class="empty-title" id="empty-title">No entries yet</h3>
+            <p class="empty-description" id="empty-description">Add your first income or expense entry using the form, or load 10 sample entries to explore.</p>
+            <button type="button" class="btn btn-secondary btn-sm" id="empty-action-btn">Load 10 Sample Entries</button>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <footer class="app-footer">
+      <p>Built with semantic HTML, modern CSS, and vanilla JavaScript. Data is saved locally in your browser via <code>localStorage</code>.</p>
+      <p>InternCircle Fullstack Web Development &middot; Project 09</p>
+    </footer>
+  </div>
+
+  <!-- Live Announcement Region for Screen Readers -->
+  <div id="sr-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Toast Notification with Undo -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden>
+    <span id="toast-message"></span>
+    <button type="button" id="toast-undo-btn" class="toast-undo" hidden>Undo</button>
+    <button type="button" id="toast-close-btn" class="toast-close" aria-label="Dismiss notification">&times;</button>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
